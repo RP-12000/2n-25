@@ -13,7 +13,7 @@ repository; there is no server-side code except the small upload Worker in `work
 | `sieve.html` | Sieve depth by range, candidates left, P-1 factor sizes, siever versions |
 | `primes.html` | Every known n, against the expected count |
 | `history.html` | The whole story: frontier and work per day since 2024, records, month by month, milestones, timeline |
-| `join.html` | How to help, example work lines, upload form |
+| `join.html` | Upload page for the team, not linked from the other pages and kept out of search engines: how to help, example work lines, upload form |
 
 ## Layout
 

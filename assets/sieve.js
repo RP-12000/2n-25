@@ -484,7 +484,7 @@
       M.K + (sv.survivor_K_mean ? ', and the ranges above average ' + Number(sv.survivor_K_mean).toFixed(3) : '') + '. Run time is the wall-clock time in the siever logs, added up over stations and machines.' +
       (function () {
         var up = done.filter(function (r) { return r.sieve.by && r.sieve.by.length; });
-        return up.length ? ' Slices sent through the Join page: ' + up.map(function (r) { return S.rangeLabel(r.lo, r.hi) + ' by ' + r.sieve.by.map(esc).join(', '); }).join('; ') + '.' : '';
+        return up.length ? ' Uploaded slices: ' + up.map(function (r) { return S.rangeLabel(r.lo, r.hi) + ' by ' + r.sieve.by.map(esc).join(', '); }).join('; ') + '.' : '';
       })();
   }
 

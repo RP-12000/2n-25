@@ -2,6 +2,9 @@
 """Write the eight HTML pages from pages/<name>.body.html plus the shared header and footer below.
 
 Run it after changing a body file or the header/footer:  python tools/make_pages.py
+
+join.html is unlisted (Anna, 2026-12-01: take the Join page off the site): no page links to it and search engines are
+asked not to index it, but it stays at its address so the team can still upload results there.
 """
 import os, sys
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -20,7 +23,8 @@ PAGES = [
 ]
 NAV = [('status', 'index.html', 'Status'), ('ranges', 'ranges.html', 'Ranges'), ('exponents', 'exponent.html', 'Exponents'),
        ('sieve', 'sieve.html', 'Sieve'), ('primes', 'primes.html', 'Primes'), ('history', 'history.html', 'History'),
-       ('reports', 'reports.html', 'Reports'), ('join', 'join.html', 'Join')]
+       ('reports', 'reports.html', 'Reports')]
+UNLISTED = {'join'}   # pages left out of the nav and kept out of search engines
 
 def page(fname, key, title, desc, script):
     body = open(os.path.join(HERE, fname.replace('.html', '.body.html')), encoding='utf-8').read().strip('\n')
@@ -33,7 +37,7 @@ def page(fname, key, title, desc, script):
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{title}</title>
 <meta name="description" content="{desc}">
-<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+{'<meta name="robots" content="noindex">' + chr(10) if key in UNLISTED else ''}<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap">
