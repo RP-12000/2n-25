@@ -4,7 +4,8 @@
 A scheduled task on the PC that holds archive/ runs this every 15 minutes, at :00, :15, :30 and :45 (see
 "Updating by itself" in README.md). Each run:
 
-  1. saves the uploads that are new on the upload Worker (tools/pull_submissions.py --new-only);
+  1. saves the uploads that are new on the upload Worker (tools/pull_submissions.py --new-only) and the
+     result lines that are new on the cloud work server into archive/Cloud (tools/pull_cloud.py);
   2. when the archive drive is attached, copies new archive files both ways (tools/sync_archive.py --back);
   3. once a day (UTC), reads the Top PRP ranks of the known primes from PRP Records into
      archive/prptop.json (tools/prptop_ranks.py); after a failed read it tries again a few hours later;
@@ -411,6 +412,7 @@ def step(args, log, state):
         log.once("pull_problem", "pull_submissions.py failed; going on with what is here:\n" + tail(out, 6))
     else:
         log.clear("pull_problem")
+    cloud_new = pull_cloud(log)
     source = default_source()
     attached = os.path.isdir(os.path.join(source, "Ranges"))
     if attached:
@@ -434,6 +436,7 @@ def step(args, log, state):
     log(f"new input: {len(new_files)} archive file(s) added or changed" +
         (f", uploads {', '.join(new_uploads)}" if new_uploads else "") +
         (f", {live_new} new PRP result(s) from Prime95" if live_new else "") +
+        (f", {cloud_new} new result(s) from the cloud work server" if cloud_new else "") +
         ("" if attached else " (archive drive not attached)") +
         (", data/ had changes" if data_dirty else ""))
 
@@ -477,13 +480,15 @@ def step(args, log, state):
     title = "Update data"
     if new_uploads:
         title += f": {len(new_uploads)} new upload(s)"
-    elif live_new:
-        title += f": {live_new} new PRP result(s)"
+    elif live_new or cloud_new:
+        title += f": {live_new + cloud_new} new PRP result(s)"
     body = []
     if new_uploads:
         body.append("Uploads: " + ", ".join(new_uploads))
     if live_new:
         body.append(f"PRP results read from the Prime95 run: {live_new} new")
+    if cloud_new:
+        body.append(f"Results from the cloud work server: {cloud_new} new")
     if new_files:
         body.append(f"Archive files added or changed: {len(new_files)}")
     if "prptop.json" in new_files:
@@ -519,6 +524,20 @@ def refresh_ranks(log, state):
     line = (out.strip().splitlines() or [""])[-1]
     if "ranks changed" in line or "first read" in line:
         log(line)
+
+
+def pull_cloud(log):
+    """The new result lines of the cloud work server (tools/pull_cloud.py), every run. Returns how many were new."""
+    code, out = tool("pull_cloud.py", timeout=600)
+    if code:
+        log.once("cloud_problem", "pull_cloud.py failed; going on with what is here:\n" + tail(out, 4))
+        return 0
+    log.clear("cloud_problem")
+    m = re.search(r"([\d,]+) new line", out)
+    new = int(m.group(1).replace(",", "")) if m else 0
+    if new:
+        log((out.strip().splitlines() or [""])[-1])
+    return new
 
 
 def refresh_live(log, state):

@@ -52,6 +52,10 @@ on the archive drive or <a>M-<b>M as in archive/):
                                      at least 80% of the factors expected for its p range (from 10^6 up when
                                      it starts below 1000), or when its id is in accepted_sieve_uploads
                                      (content/site.json). An upload that the archive also holds counts once.
+  Cloud/<server>/results.json.txt    result lines of the cloud work server, saved by tools/pull_cloud.py
+                                     (optional). Each line names its person and computer itself ("user",
+                                     "gpu_uuid"); a probable prime among them is shown as "being verified", as
+                                     for an upload.
 
 Each Mass Prime Siever results.json is read and its factors checked once, and each siever.log read once: what
 they give is kept in .build_cache/ in this folder (or --cache), under the file's path, size and time, and used
@@ -1155,6 +1159,8 @@ class Archive:
         if os.path.isdir(sub_root):
             for path in sorted(glob.glob(os.path.join(glob.escape(sub_root), "*", "submission.json"))):
                 self.scan_submission(path)
+        for path in sorted(glob.glob(os.path.join(glob.escape(os.path.join(self.root, "Cloud")), "*", "results.json.txt"))):
+            self.scan_cloud(path)
 
     def scan_live(self, path):
         """The PRP results of the Prime95 run on this PC (tools/live_prp.py), after the archive and the uploads,
@@ -1396,28 +1402,51 @@ class Archive:
             return
         user = shown_name(sub.get("handle") or "anonymous")[:40]
         for line in sub.get("lines", []):
-            try:
-                j = json.loads(line)
-            except ValueError:
-                self.notes.add("broken JSON line", path)
-                continue
-            if isinstance(j, dict) and j.get("k") == 1 and j.get("b") == 2 and j.get("c") == -25 and isinstance(j.get("n"), int):
-                if str(j.get("program") or "").lower() in ("dfprp", "hyprp") and not j.get("fft-length"):
-                    j["fft-length"] = dfprp_fft(j["n"])   # Anna, 2026-11-27: show the FFT length for every dfprp result
-                # a GPU program's line (dfprp, once hyprp) names its person and card itself: "user" (the notebook's NAME,
-                # ANONYMOUS when none) and "gpu_uuid"; credit "user - GPU-…" rather than the upload's handle
-                uuid = str(j.get("gpu_uuid") or "").strip()
-                if isinstance(j.get("program"), str) and COMPUTER_ID.match(uuid):
-                    # the team notebook writes "NAME - GPU-…"; the person is the part before the computer. A line that
-                    # names nobody (written before the notebook added "user", or ANONYMOUS) goes to the name the
-                    # uploader typed (Anna, 2026-11-27: the first 4 dfprp results, uploaded as "Junhao Z")
-                    name = name_only(" ".join(str(j.get("user") or "").split()))
-                    name = name if name and len(name) <= 40 and USER_NAME.match(name) else "ANONYMOUS"
-                    if name.upper() == "ANONYMOUS":
-                        name = name_only(user)
-                    self.add_result(j, with_computer(name, uuid), path, uploaded=True)
-                else:
-                    self.add_result(j, user, path, uploaded=True)
+            self.result_line(line, user, path)
+
+    def scan_cloud(self, path):
+        """Cloud/<server>/results.json.txt (tools/pull_cloud.py): the lines the cloud work server received from its GPU
+        (dfprp) and CPU (Prime95) slots, each naming its person and computer itself. A line that names nobody is the
+        project's own work, under content/site.json credit."""
+        for line in read_lines(path):
+            if line.strip():
+                self.result_line(line, name_only(self.credit), path, cloud=True)
+
+    def result_line(self, line, user, path, cloud=False):
+        """One result line someone sent (an upload, or the cloud work server); `user` is the name it goes to when the
+        line names nobody itself."""
+        try:
+            j = json.loads(line)
+        except ValueError:
+            self.notes.add("broken JSON line", path)
+            return
+        if not (isinstance(j, dict) and j.get("k") == 1 and j.get("b") == 2 and j.get("c") == -25 and isinstance(j.get("n"), int)):
+            return
+        if str(j.get("program") or "").lower() in ("dfprp", "hyprp") and not j.get("fft-length"):
+            j["fft-length"] = dfprp_fft(j["n"])   # Anna, 2026-11-27: show the FFT length for every dfprp result
+        # a GPU program's line (dfprp, once hyprp) names its person and card itself: "user" (the notebook's NAME,
+        # ANONYMOUS when none) and "gpu_uuid"; credit "user - GPU-…" rather than the upload's handle
+        uuid = str(j.get("gpu_uuid") or "").strip()
+        if isinstance(j.get("program"), str) and COMPUTER_ID.match(uuid):
+            # the team notebook writes "NAME - GPU-…"; the person is the part before the computer. A line that
+            # names nobody (written before the notebook added "user", or ANONYMOUS) goes to the name the
+            # uploader typed (Anna, 2026-11-27: the first 4 dfprp results, uploaded as "Junhao Z")
+            name = name_only(" ".join(str(j.get("user") or "").split()))
+            name = name if name and len(name) <= 40 and USER_NAME.match(name) else "ANONYMOUS"
+            if name.upper() == "ANONYMOUS":
+                name = name_only(user)
+            self.add_result(j, with_computer(name, uuid), path, uploaded=True)
+        elif cloud:
+            # a cloud CPU slot (Prime95) writes "user": "NAME - computer"; the computer part must look like one
+            who = " ".join(str(j.get("user") or "").split())
+            m = NAME_COMPUTER.match(who)
+            name = name_only(who)
+            if not (name and len(name) <= 40 and USER_NAME.match(name) and name.upper() != "ANONYMOUS"):
+                name = name_only(user)
+            computer = m.group(3) if m and COMPUTER_ID.match(m.group(3)) else ""
+            self.add_result(j, with_computer(name, computer), path, uploaded=True)
+        else:
+            self.add_result(j, user, path, uploaded=True)
 
     def add_result(self, j, user, where, uploaded=False, live=False):
         n = j["n"]
