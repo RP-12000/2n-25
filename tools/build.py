@@ -1625,10 +1625,13 @@ def build(archive_root, out_dir, content_path, live_path=None):
         k_const = None
         if sieved and sieve.get("depth") and surv:
             k_const = round(len(surv) / odd * math.log(sieve["depth"]), 4)
-        # the day the range was done: its last result, or its sieve; a second sieve, run after the range was done,
-        # does not move it (the first sieve counts)
+        # the day the range was done: when its last n was first settled (its first PRP result, or the P-1 run that
+        # found a factor), or its sieve. A later test of an n already settled, such as the 2026 re-test of the prime
+        # 2421175, does not move it (Anna, 2026-12-21); nor does a second sieve run after the range was done (the
+        # first sieve counts)
         sieve_end = (before or {}).get("end") or sieve.get("end")
-        last = max([t for t in (pm1_times[-1:] + prp_times[-1:]) if t] + ([sieve_end] if sieve_end else []), default=None)
+        settled = [t for t in (resolution_time(arc, n) for n in prp_n | fac_n) if t]
+        last = max(settled + ([sieve_end] if sieve_end else []), default=None)
         part = None if sieved else next((x for x in arc.partial if x["lo"] == lo and x["hi"] == hi), None)
         if sieved and before:
             # sieved twice: the first sieve (old sievers, before P-1 and PRP) and its survivors; P-1 counts once
